@@ -182,6 +182,12 @@ class FiveRocketCoreWithFourISBUsingBRAMWith256Depth64WidthOneISBUsingBRAMWith1D
   new chipyard.FiveRocketCoreWithFourISBUsingBRAMWith256Depth64WidthOneISBUsingBRAMWith1Depth32WidthFanOffConfig
 )
 
+class FiveRocketCoreWithFourISBUsingBRAMWith256Depth64WidthOneISBUsingBRAMWith1Depth32WidthFanOffCachePCEnabledConfigCSRHWEnabled80FreqGenesys2Config extends Config(
+  new WithFPGAFrequency(80) ++
+  new WithGENESYS2Tweaks ++
+  new chipyard.FiveRocketCoreWithFourISBUsingBRAMWith256Depth64WidthOneISBUsingBRAMWith1Depth32WidthFanOffCachePCEnabledConfig
+)
+
 // Interrupt-aware MMIO FIFO variant of the polling-mode baseline. Each ISB
 // exposes two PLIC interrupt lines (producer_wake, consumer_wake) plus
 // software-tunable watermarks, letting isolated worker cores use UIO blocking
@@ -198,6 +204,23 @@ class FiveRocketCoreFourInterruptAwareMMIOFIFOUsingBRAMWithDebugEnabledWithDepth
   new WithGENESYS2Tweaks ++
   new chipyard.FiveRocketCoreFourInterruptAwareMMIOFIFOUsingBRAMWithDebugEnabledWithDepth512Size64
 )
+
+class FiveRocketCoreFourInterruptAwareMMIOFIFOUsingBRAMWithDebugEnabledWithDepth1024Size64Genesys2With80FreqConfig extends Config(
+  new WithFPGAFrequency(80) ++
+  new WithGENESYS2Tweaks ++
+  new chipyard.FiveRocketCoreFourInterruptAwareMMIOFIFOUsingBRAMWithDebugEnabledWithDepth1024Size64
+)
+
+// Clock-gating study, FPGA Phase 1: same as above, with core clock gating on
+// harts 1-4 implemented as BUFGCE gates (12 BUFGCEs). Gating is switched on
+// by OpenSBI (chipyard-genesys2-boot, COSMIC_CLOCK_GATING=1).
+class FiveRocketCoreFourInterruptAwareMMIOFIFOUsingBRAMWithDebugEnabledWithDepth1024Size64PipelineCoreClockGatingGenesys2With80FreqConfig extends Config(
+  new WithFPGAClockGate ++
+  new WithFPGAFrequency(80) ++
+  new WithGENESYS2Tweaks ++
+  new chipyard.FiveRocketCoreFourInterruptAwareMMIOFIFOUsingBRAMWithDebugEnabledWithDepth1024Size64PipelineCoreClockGating
+)
+
 
 class FiveRocketCoreWithFourISBUsingBRAMWith512Depth64WidthOneISBUsingBRAMWith1Depth32WidthFanOffConfigCSRHWEnabled80FreqGenesys2Config extends Config(
   new WithFPGAFrequency(80) ++
@@ -333,3 +356,55 @@ class SimRocketGENESYS2Config extends Config(
   new freechips.rocketchip.rocket.WithNHugeCores(1) ++
   new chipyard.config.AbstractConfig
 )
+
+
+// Polling ISB
+
+// ISB width 4096
+class FiveRocketCoreFourPollingISBUsingBRAMW4096Depth64WidthFanOffCSRHWEnabled80FreqGenesys2Config extends Config(
+  new WithFPGAFrequency(80) ++
+  new WithGENESYS2Tweaks ++
+  new chipyard.FiveRocketCoreFourPollingISBUsingBRAM4096Depth64WidthConfig
+)
+
+// ISB width 256
+class FiveRocketCoreFourPollingISBUsingBRAMW256Depth64WidthFanOffCSRHWEnabled80FreqGenesys2Config extends Config(
+  new WithFPGAFrequency(80) ++
+  new WithGENESYS2Tweaks ++
+  new chipyard.FiveRocketCoreFourPollingISBUsingBRAM256Depth64WidthConfig
+)
+
+class FiveRocketCoreFourISBUsingBRAMWith256Depth64WidthFanOffCachePCEnabled16KBGenesys2Config extends Config(
+  new WithFPGAFrequency(80) ++
+  new WithGENESYS2Tweaks ++
+  new chipyard.FiveRocketCoreFourISBUsingBRAMWith256Depth64WidthFanOffCachePCEnabled16KBConfig
+)
+
+class FiveRocketCoreFourISBUsingBRAMWith256Depth64WidthFanOffCachePCEnabled8KBGenesys2Config extends Config(
+  new WithFPGAFrequency(80) ++
+  new WithGENESYS2Tweaks ++
+  new chipyard.FiveRocketCoreFourISBUsingBRAMWith256Depth64WidthFanOffCachePCEnabled8KBConfig
+)
+
+class FiveRocketCoreFourISBUsingBRAMWith256Depth64WidthFanOffCachePCEnabled4KBGenesys2Config extends Config(
+  new WithFPGAFrequency(80) ++
+  new WithGENESYS2Tweaks ++
+  new chipyard.FiveRocketCoreFourISBUsingBRAMWith256Depth64WidthFanOffCachePCEnabled4KBConfig
+)
+
+class DualRocketCoreGenesys2Config extends Config(
+  new WithFPGAFrequency(80) ++
+  new WithGENESYS2Tweaks ++
+  new chipyard.DualRocketCoreConfig
+)
+
+/*
+
+ From this point onwards, the DNA configs will be placed...
+
+*/
+
+class DualRocketGenesys2DNAConfig extends Config(
+  new WithFPGAFrequency(80) ++
+  new WithGENESYS2Tweaks ++
+  new chipyard.DualRocketDNAConfig)

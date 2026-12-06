@@ -91,6 +91,15 @@ add_executable(SequentialISB SequentialISBV4.c)
 add_executable(rocc-isb rocc-isb.c)
 add_executable(decoder decoder.c jpg.c embedded_cat.c)
 
+# Clock-gating study (my_reports/clock_gating.md). The *-nocg variants leave
+# the chicken CSR bits set, so gating stays off (A/B comparison, test T3).
+add_executable(cg-timer cg-timer.c)
+add_executable(cg-timer-nocg cg-timer.c)
+target_compile_definitions(cg-timer-nocg PRIVATE CG_ENABLE=0)
+add_executable(cg-cosmic cg-cosmic.c)
+add_executable(cg-cosmic-nocg cg-cosmic.c)
+target_compile_definitions(cg-cosmic-nocg PRIVATE CG_ENABLE=0)
+
 #################################
 # Disassembly
 #################################
@@ -131,6 +140,10 @@ add_dump_target(symmetric)
 add_dump_target(SequentialISB)
 add_dump_target(rocc-isb)
 add_dump_target(decoder)
+add_dump_target(cg-timer)
+add_dump_target(cg-timer-nocg)
+add_dump_target(cg-cosmic)
+add_dump_target(cg-cosmic-nocg)
 
 
 # Add custom command to generate spiflash.img from spiflash.py

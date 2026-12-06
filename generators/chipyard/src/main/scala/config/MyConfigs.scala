@@ -2,6 +2,20 @@ package chipyard
 
 import org.chipsalliance.cde.config.{Config}
 import freechips.rocketchip.rocket.{RocketCoreConfig}
+import freechips.rocketchip.subsystem.{TilesLocated, InSubsystem, RocketTileAttachParams}
+
+/* Override the L1 data-cache set count on every Rocket tile.
+ * L1D size = nSets * nWays * blockBytes (default nWays=4, blockBytes=64).
+ * VIPT requires nSets*blockBytes <= 4 KB page, so with 64 B blocks
+ * nSets <= 64:  nSets=32 -> 8 KB, nSets=64 -> 16 KB (rocket default).
+ * For 64 KB, keep nSets=64 and raise nWays instead (do not use nSets=256). */
+class WithL1DCacheSets(sets: Int) extends Config((site, here, up) => {
+  case TilesLocated(InSubsystem) => up(TilesLocated(InSubsystem), site) map {
+    case tp: RocketTileAttachParams => tp.copy(tileParams = tp.tileParams.copy(
+      dcache = tp.tileParams.dcache.map(_.copy(nSets = sets))))
+    case other => other
+  }
+})
 
 // Local fragment: strip the integer multiplier/divider (M extension).
 // Resulting ISA on every Rocket tile present in the config becomes RV64I (+A if you keep atomics).
@@ -91,6 +105,8 @@ class FiveRocketCoreWithFourISBUsingBRAMWith256Depth64WidthOneISBUsingBRAMWith1D
   new freechips.rocketchip.rocket.WithNBigCores(5) ++
   new chipyard.config.AbstractConfig)
 
+
+
 // Interrupt-aware MMIO FIFO variant of the above. Uses WithInterruptAwareMMIOFIFO
 // (see InterruptAwareMMIOFIFO.scala) which routes two PLIC interrupt lines per
 // ISB (producer_wake, consumer_wake) so cores can sleep in WFI / blocking UIO
@@ -111,6 +127,35 @@ class FiveRocketCoreFourInterruptAwareMMIOFIFOUsingBRAMWithDebugEnabledWithDepth
   new chipyard.example.WithInterruptAwareMMIOFIFO(isRegFile=false,address=0x6000,depth=512,width=64,isDebug=true) ++
   new chipyard.example.WithInterruptAwareMMIOFIFO(isRegFile=false,address=0x7000,depth=512,width=64,isDebug=true) ++
   new freechips.rocketchip.rocket.WithNBigCores(5) ++
+  new chipyard.config.AbstractConfig)
+
+  class FiveRocketCoreFourInterruptAwareMMIOFIFOUsingBRAMWithDebugEnabledWithDepth1024Size64 extends Config(
+  new chipyard.example.WithInterruptAwareMMIOFIFO(isRegFile=false,address=0x4000,depth=1024,width=64,isDebug=true) ++
+  new chipyard.example.WithInterruptAwareMMIOFIFO(isRegFile=false,address=0x5000,depth=1024,width=64,isDebug=true) ++
+  new chipyard.example.WithInterruptAwareMMIOFIFO(isRegFile=false,address=0x6000,depth=1024,width=64,isDebug=true) ++
+  new chipyard.example.WithInterruptAwareMMIOFIFO(isRegFile=false,address=0x7000,depth=1024,width=64,isDebug=true) ++
+  new freechips.rocketchip.rocket.WithNBigCores(5) ++
+  new chipyard.config.AbstractConfig)
+
+// Clock-gating study, FPGA Phase 1 (research_docs_and_logs/my_reports/clock_gating.md, Section 8.1).
+// The DATE interrupt config above, plus Rocket core clock gating on the four
+// pipeline cores only (harts 1-4; hart 0 runs Linux and stays ungated). The
+// core flag creates the core, I-cache and FPU gates in each of those tiles.
+// Gating stays disabled until firmware clears chicken CSR 0x7c1 (OpenSBI).
+class FiveRocketCoreFourInterruptAwareMMIOFIFOUsingBRAMWithDebugEnabledWithDepth1024Size64PipelineCoreClockGating extends Config(
+  new freechips.rocketchip.rocket.WithCoreClockGatingEnabled().atTileIds(1, 2, 3, 4) ++
+  new FiveRocketCoreFourInterruptAwareMMIOFIFOUsingBRAMWithDebugEnabledWithDepth1024Size64)
+
+// Simulation-only config for the clock-gating study (research_docs_and_logs/my_reports/clock_gating.md).
+// Two Rocket cores (hart 0 / hart 1) share one interrupt-aware COSMIC channel.
+// Core and L1D clock gating are built in, but stay disabled at reset by the
+// chicken CSR 0x7c1; the bare-metal tests (tests/cg-*.c) clear it per hart.
+// Uses the default EICG_wrapper gate (no BUFGCE in simulation).
+class DualRocketCoreOneInterruptAwareMMIOFIFOClockGatingConfig extends Config(
+  new chipyard.example.WithInterruptAwareMMIOFIFO(isRegFile=false,address=0x4000,depth=64,width=64,isDebug=true) ++
+  new freechips.rocketchip.rocket.WithCoreClockGatingEnabled ++  // must sit left of WithNBigCores
+  new freechips.rocketchip.rocket.WithL1DCacheClockGating ++
+  new freechips.rocketchip.rocket.WithNBigCores(2) ++
   new chipyard.config.AbstractConfig)
 
 class FiveRocketCoreWithFourISBUsingBRAMWith512Depth64WidthOneISBUsingBRAMWith1Depth32WidthFanOffConfig extends Config(
@@ -265,3 +310,182 @@ class SingleBigRocketNoFPUWithoutMulDivConfig extends Config(
 // ------------------------------
 // End : A/B configs to measure MulDiv area cost on Genesys2
 // ------------------------------
+
+// Polling ISB Configs
+
+// Size 4096
+class FiveRocketCoreFourPollingISBUsingBRAM4096Depth64WidthConfig extends Config(
+  new chipyard.example.WithSequentialISB(isRegFile=false,address=0x4000,depth=4096,width=64) ++          // Use SequentialISB Chisel, connect Tilelink
+  new chipyard.example.WithSequentialISB(isRegFile=false,address=0x5000,depth=4096,width=64) ++ 
+  new chipyard.example.WithSequentialISB(isRegFile=false,address=0x6000,depth=4096,width=64) ++
+  new chipyard.example.WithSequentialISB(isRegFile=false,address=0x7000,depth=4096,width=64) ++  
+  new freechips.rocketchip.rocket.WithNBigCores(5) ++
+  new chipyard.config.AbstractConfig)
+
+// Size 256
+class FiveRocketCoreFourPollingISBUsingBRAM256Depth64WidthConfig extends Config(
+  new chipyard.example.WithSequentialISB(isRegFile=false,address=0x4000,depth=256,width=64) ++          // Use SequentialISB Chisel, connect Tilelink
+  new chipyard.example.WithSequentialISB(isRegFile=false,address=0x5000,depth=256,width=64) ++ 
+  new chipyard.example.WithSequentialISB(isRegFile=false,address=0x6000,depth=256,width=64) ++
+  new chipyard.example.WithSequentialISB(isRegFile=false,address=0x7000,depth=256,width=64) ++  
+  new freechips.rocketchip.rocket.WithNBigCores(5) ++
+  new chipyard.config.AbstractConfig)
+
+class FiveRocketCoreWithFourISBUsingBRAMWith256Depth64WidthOneISBUsingBRAMWith1Depth32WidthFanOffCachePCEnabledConfig extends Config(
+  new chipyard.example.WithSequentialISB(isRegFile=false,address=0x4000,depth=256,width=64) ++          // Use SequentialISB Chisel, connect Tilelink
+  new chipyard.example.WithSequentialISB(isRegFile=false,address=0x5000,depth=256,width=64) ++ 
+  new chipyard.example.WithSequentialISB(isRegFile=false,address=0x6000,depth=256,width=64) ++
+  new chipyard.example.WithSequentialISB(isRegFile=false,address=0x7000,depth=256,width=64) ++ 
+  new chipyard.example.WithSequentialISB(isRegFile=false,address=0x8000,depth=2) ++ 
+  new chipyard.config.WithNPerfCounters(4) ++
+  new freechips.rocketchip.rocket.WithNBigCores(5) ++
+  new chipyard.config.AbstractConfig)
+
+class FiveRocketCoreFourISBUsingBRAMWith256Depth64WidthFanOffCachePCEnabled16KBConfig extends Config(
+  new chipyard.example.WithSequentialISB(isRegFile=false,address=0x4000,depth=256,width=64) ++          // Use SequentialISB Chisel, connect Tilelink
+  new chipyard.example.WithSequentialISB(isRegFile=false,address=0x5000,depth=256,width=64) ++
+  new chipyard.example.WithSequentialISB(isRegFile=false,address=0x6000,depth=256,width=64) ++
+  new chipyard.example.WithSequentialISB(isRegFile=false,address=0x7000,depth=256,width=64) ++
+  new chipyard.example.WithSequentialISB(isRegFile=false,address=0x8000,depth=2) ++
+  new chipyard.config.WithNPerfCounters(4) ++
+  new freechips.rocketchip.rocket.WithNBigCores(5) ++
+  new chipyard.config.AbstractConfig)
+
+// 8 KB L1D variant (32 sets x 4 ways x 64 B) for the cache-size sweep.
+class FiveRocketCoreFourISBUsingBRAMWith256Depth64WidthFanOffCachePCEnabled8KBConfig extends Config(
+  new chipyard.example.WithSequentialISB(isRegFile=false,address=0x4000,depth=256,width=64) ++          // Use SequentialISB Chisel, connect Tilelink
+  new chipyard.example.WithSequentialISB(isRegFile=false,address=0x5000,depth=256,width=64) ++
+  new chipyard.example.WithSequentialISB(isRegFile=false,address=0x6000,depth=256,width=64) ++
+  new chipyard.example.WithSequentialISB(isRegFile=false,address=0x7000,depth=256,width=64) ++
+  new chipyard.example.WithSequentialISB(isRegFile=false,address=0x8000,depth=2) ++
+  new chipyard.config.WithNPerfCounters(4) ++
+  new WithL1DCacheSets(32) ++                                                                          // 8 KB L1D (halve sets from the 16 KB default)
+  new freechips.rocketchip.rocket.WithNBigCores(5) ++
+  new chipyard.config.AbstractConfig)
+
+// 4 KB L1D variant (16 sets x 4 ways x 64 B) for the cache-size sweep.
+// Keeps 4-way associativity like the 8/16 KB configs, so capacity is the only variable.
+class FiveRocketCoreFourISBUsingBRAMWith256Depth64WidthFanOffCachePCEnabled4KBConfig extends Config(
+  new chipyard.example.WithSequentialISB(isRegFile=false,address=0x4000,depth=256,width=64) ++          // Use SequentialISB Chisel, connect Tilelink
+  new chipyard.example.WithSequentialISB(isRegFile=false,address=0x5000,depth=256,width=64) ++
+  new chipyard.example.WithSequentialISB(isRegFile=false,address=0x6000,depth=256,width=64) ++
+  new chipyard.example.WithSequentialISB(isRegFile=false,address=0x7000,depth=256,width=64) ++
+  new chipyard.example.WithSequentialISB(isRegFile=false,address=0x8000,depth=2) ++
+  new chipyard.config.WithNPerfCounters(4) ++
+  new WithL1DCacheSets(16) ++                                                                          // 4 KB L1D (16 sets)
+  new freechips.rocketchip.rocket.WithNBigCores(5) ++
+  new chipyard.config.AbstractConfig)
+
+
+
+class DualRocketCoreConfig extends Config(
+  new freechips.rocketchip.rocket.WithNBigCores(2) ++
+  new chipyard.config.AbstractConfig)
+
+
+// Area Configs - Polling COSMIC
+// For JPEG enc, JPEG dec, MPEG2 dec
+class FourRocketCoreThreePollingISBUsingBRAM1024Depth64WidthConfig extends Config(
+  new chipyard.example.WithSequentialISB(isRegFile=false,address=0x4000,depth=1024,width=64) ++          // Use SequentialISB Chisel, connect Tilelink
+  new chipyard.example.WithSequentialISB(isRegFile=false,address=0x5000,depth=1024,width=64) ++ 
+  new chipyard.example.WithSequentialISB(isRegFile=false,address=0x6000,depth=1024,width=64) ++
+  new chipyard.example.WithSequentialISB(isRegFile=false,address=0x7000,depth=2,width=64) ++
+  new freechips.rocketchip.rocket.WithNBigCores(4) ++
+  new chipyard.config.AbstractConfig)
+
+// For MP3 encoder and decoder
+class FourRocketCoreFourPollingISBUsingBRAM1024Depth64WidthConfig extends Config(
+  new chipyard.example.WithSequentialISB(isRegFile=false,address=0x4000,depth=1024,width=64) ++          // Use SequentialISB Chisel, connect Tilelink
+  new chipyard.example.WithSequentialISB(isRegFile=false,address=0x5000,depth=1024,width=64) ++ 
+  new chipyard.example.WithSequentialISB(isRegFile=false,address=0x6000,depth=1024,width=64) ++
+  new chipyard.example.WithSequentialISB(isRegFile=false,address=0x7000,depth=1024,width=64) ++
+  new chipyard.example.WithSequentialISB(isRegFile=false,address=0x8000,depth=2,width=64) ++
+  new freechips.rocketchip.rocket.WithNBigCores(4) ++
+  new chipyard.config.AbstractConfig)
+
+// For FM radio 
+class ThreeRocketCoreFourPollingISBUsingBRAM1024Depth64WidthConfig extends Config(
+  new chipyard.example.WithSequentialISB(isRegFile=false,address=0x4000,depth=1024,width=64) ++          // Use SequentialISB Chisel, connect Tilelink
+  new chipyard.example.WithSequentialISB(isRegFile=false,address=0x5000,depth=1024,width=64) ++ 
+  new chipyard.example.WithSequentialISB(isRegFile=false,address=0x6000,depth=1024,width=64) ++
+  new chipyard.example.WithSequentialISB(isRegFile=false,address=0x7000,depth=2,width=64) ++
+  new freechips.rocketchip.rocket.WithNBigCores(3) ++
+  new chipyard.config.AbstractConfig)
+
+
+// Area Configs - Interrupt COSMIC
+// For JPEG enc, JPEG dec, MPEG2 dec
+class FourRocketCoreThreeInterruptAwareMMIOFIFOUsingBRAMW1024Depth64WidthConfig extends Config(
+  new chipyard.example.WithInterruptAwareMMIOFIFO(isRegFile=false,address=0x4000,depth=1024,width=64,isDebug=true) ++
+  new chipyard.example.WithInterruptAwareMMIOFIFO(isRegFile=false,address=0x5000,depth=1024,width=64,isDebug=true) ++
+  new chipyard.example.WithInterruptAwareMMIOFIFO(isRegFile=false,address=0x6000,depth=1024,width=64,isDebug=true) ++
+  new freechips.rocketchip.rocket.WithNBigCores(4) ++
+  new chipyard.config.AbstractConfig)
+
+// For MP3 encoder and decoder
+class FourRocketCoreFourInterruptAwareMMIOFIFOUsingBRAMW1024Depth64WidthConfig extends Config(
+  new chipyard.example.WithInterruptAwareMMIOFIFO(isRegFile=false,address=0x4000,depth=1024,width=64,isDebug=true) ++
+  new chipyard.example.WithInterruptAwareMMIOFIFO(isRegFile=false,address=0x5000,depth=1024,width=64,isDebug=true) ++
+  new chipyard.example.WithInterruptAwareMMIOFIFO(isRegFile=false,address=0x6000,depth=1024,width=64,isDebug=true) ++
+  new chipyard.example.WithInterruptAwareMMIOFIFO(isRegFile=false,address=0x7000,depth=1024,width=64,isDebug=true) ++
+  new freechips.rocketchip.rocket.WithNBigCores(4) ++
+  new chipyard.config.AbstractConfig)
+
+// For FM radio
+class ThreeRocketCoreFourInterruptAwareMMIOFIFOUsingBRAMW1024Depth64WidthConfig extends Config(
+  new chipyard.example.WithInterruptAwareMMIOFIFO(isRegFile=false,address=0x4000,depth=1024,width=64,isDebug=true) ++
+  new chipyard.example.WithInterruptAwareMMIOFIFO(isRegFile=false,address=0x5000,depth=1024,width=64,isDebug=true) ++
+  new chipyard.example.WithInterruptAwareMMIOFIFO(isRegFile=false,address=0x6000,depth=1024,width=64,isDebug=true) ++
+  new freechips.rocketchip.rocket.WithNBigCores(3) ++
+  new chipyard.config.AbstractConfig)
+
+
+// Scaling Configs - N cores with N-1 buffers in a chain (BRAM, depth 1024, width 64)
+// Each buffer uses a 4 KB MMIO window, starting at 0x4000 (7 buffers end at 0xAFFF).
+// Polling COSMIC
+class TwoRocketCoreOnePollingISBUsingBRAM1024Depth64WidthScalingConfig extends Config(
+  new chipyard.example.WithSequentialISB(isRegFile=false,address=0x4000,depth=1024,width=64) ++
+  new freechips.rocketchip.rocket.WithNBigCores(2) ++
+  new chipyard.config.AbstractConfig)
+
+class FourRocketCoreThreePollingISBUsingBRAM1024Depth64WidthScalingConfig extends Config(
+  new chipyard.example.WithSequentialISB(isRegFile=false,address=0x4000,depth=1024,width=64) ++
+  new chipyard.example.WithSequentialISB(isRegFile=false,address=0x5000,depth=1024,width=64) ++
+  new chipyard.example.WithSequentialISB(isRegFile=false,address=0x6000,depth=1024,width=64) ++
+  new freechips.rocketchip.rocket.WithNBigCores(4) ++
+  new chipyard.config.AbstractConfig)
+
+class EightRocketCoreSevenPollingISBUsingBRAM1024Depth64WidthScalingConfig extends Config(
+  new chipyard.example.WithSequentialISB(isRegFile=false,address=0x4000,depth=1024,width=64) ++
+  new chipyard.example.WithSequentialISB(isRegFile=false,address=0x5000,depth=1024,width=64) ++
+  new chipyard.example.WithSequentialISB(isRegFile=false,address=0x6000,depth=1024,width=64) ++
+  new chipyard.example.WithSequentialISB(isRegFile=false,address=0x7000,depth=1024,width=64) ++
+  new chipyard.example.WithSequentialISB(isRegFile=false,address=0x8000,depth=1024,width=64) ++
+  new chipyard.example.WithSequentialISB(isRegFile=false,address=0x9000,depth=1024,width=64) ++
+  new chipyard.example.WithSequentialISB(isRegFile=false,address=0xA000,depth=1024,width=64) ++
+  new freechips.rocketchip.rocket.WithNBigCores(8) ++
+  new chipyard.config.AbstractConfig)
+
+// Interrupt COSMIC
+class TwoRocketCoreOneInterruptAwareMMIOFIFOUsingBRAMW1024Depth64WidthScalingConfig extends Config(
+  new chipyard.example.WithInterruptAwareMMIOFIFO(isRegFile=false,address=0x4000,depth=1024,width=64,isDebug=true) ++
+  new freechips.rocketchip.rocket.WithNBigCores(2) ++
+  new chipyard.config.AbstractConfig)
+
+class FourRocketCoreThreeInterruptAwareMMIOFIFOUsingBRAMW1024Depth64WidthScalingConfig extends Config(
+  new chipyard.example.WithInterruptAwareMMIOFIFO(isRegFile=false,address=0x4000,depth=1024,width=64,isDebug=true) ++
+  new chipyard.example.WithInterruptAwareMMIOFIFO(isRegFile=false,address=0x5000,depth=1024,width=64,isDebug=true) ++
+  new chipyard.example.WithInterruptAwareMMIOFIFO(isRegFile=false,address=0x6000,depth=1024,width=64,isDebug=true) ++
+  new freechips.rocketchip.rocket.WithNBigCores(4) ++
+  new chipyard.config.AbstractConfig)
+
+class EightRocketCoreSevenInterruptAwareMMIOFIFOUsingBRAMW1024Depth64WidthScalingConfig extends Config(
+  new chipyard.example.WithInterruptAwareMMIOFIFO(isRegFile=false,address=0x4000,depth=1024,width=64,isDebug=true) ++
+  new chipyard.example.WithInterruptAwareMMIOFIFO(isRegFile=false,address=0x5000,depth=1024,width=64,isDebug=true) ++
+  new chipyard.example.WithInterruptAwareMMIOFIFO(isRegFile=false,address=0x6000,depth=1024,width=64,isDebug=true) ++
+  new chipyard.example.WithInterruptAwareMMIOFIFO(isRegFile=false,address=0x7000,depth=1024,width=64,isDebug=true) ++
+  new chipyard.example.WithInterruptAwareMMIOFIFO(isRegFile=false,address=0x8000,depth=1024,width=64,isDebug=true) ++
+  new chipyard.example.WithInterruptAwareMMIOFIFO(isRegFile=false,address=0x9000,depth=1024,width=64,isDebug=true) ++
+  new chipyard.example.WithInterruptAwareMMIOFIFO(isRegFile=false,address=0xA000,depth=1024,width=64,isDebug=true) ++
+  new freechips.rocketchip.rocket.WithNBigCores(8) ++
+  new chipyard.config.AbstractConfig)
