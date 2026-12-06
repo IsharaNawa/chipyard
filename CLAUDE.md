@@ -155,4 +155,4 @@ ISB configs are built from the `chipyard.example.WithSequentialISB(...)` fragmen
 
 Note: ISB Diplomacy/clock-domain wiring is the historically fragile area — simulator hangs during system init (before C code runs) have traced to unresolved ISB Diplomacy edges or `ClockSinkDomain` negotiation rather than to RoCC/software logic. Check `make verilog` elaboration logs for ISB-related warnings before debugging C tests.
 
-Design diagrams for this work are kept as `.svg` files under `docs/`.
+Design diagrams for this work are kept as `.svg` files under `research_docs_and_logs/figures/` (a separate private repo, ignored by chipyard).

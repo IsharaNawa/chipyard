@@ -42,3 +42,31 @@ fpga/apps/interrupt_aware_mmio_apps/6_MP3_Decoder_4cores_interrupt_aware
 fpga/apps/interrupt_aware_mmio_apps/7_MP3_Decoder_4cores_with_data_parallelization_interrupt_aware
 fpga/apps/interrupt_aware_mmio_apps/8_MP3_Encoder_3cores_interrupt_aware
 fpga/apps/interrupt_aware_mmio_apps/9_MP3_Encoder_4cores_with_data_parallelization_interrupt_aware
+fpga/apps/interrupt_aware_mmio_apps/10_JPEG_Decoder_4cores_interrupt_aware
+fpga/apps/interrupt_aware_mmio_apps/11_JPEG_Encoder_3cores_interrupt_aware
+fpga/apps/interrupt_aware_mmio_apps/12_JPEG_Encoder_4cores_interrupt_aware
+fpga/apps/interrupt_aware_mmio_apps/13_FM_radio_demodulation_3cores_interrupt_aware
+fpga/apps/interrupt_aware_mmio_apps/14_FM_radio_demodulation_3cores_with_data_parallelization_interrupt_aware
+fpga/apps/interrupt_aware_mmio_apps/15_FM_radio_demodulation_3cores_with_data_parallelization_opportunistic_drain_interrupt_aware
+fpga/apps/interrupt_aware_mmio_apps/16_MPEG2_Video_Decoder_3_cores_interrupt_aware
+fpga/apps/interrupt_aware_mmio_apps/17_MPEG2_Video_Decoder_4_cores_interrupt_aware
+fpga/apps/experiments/
+fpga/apps/shared_memory_apps/
+fpga/apps/sequential_apps/
+docs/
+# minimap2 lives here as its own git repo (fork: IsharaNawa/minimap2, branch isb-pipeline,
+# pinned at v2.18 / b6ff332). Kept inside chipyard so HW and SW changes stay in step,
+# but versioned separately and never committed into chipyard.
+/minimap2/
+/fpga/DNA_generated_sources/
+# Separate repos kept inside chipyard (each versioned on its own)
+/DATE_2027/
+/DAC_2027/
+/cadance_rtl_area_estimator/
+/genesys2_power_monitor/
+/research_docs_and_logs/
+
+# Vivado and terminal temp files
+*.jou
+.Xil/
+typescript
