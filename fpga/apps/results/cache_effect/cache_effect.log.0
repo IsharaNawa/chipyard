@@ -1,0 +1,4 @@
+app=706_shm    core=2 cpu=2 frames=384 d_miss=1470529 d_cmiss=1462258 d_release=926900 cycles=589164868
+app=706_shm    core=3 cpu=3 frames=384 d_miss=2310566 d_cmiss=2296810 d_release=1925691 cycles=587529332
+app=706_shm    core=4 cpu=4 frames=384 d_miss=2256369 d_cmiss=2219185 d_release=1478300 cycles=579421047
+app=706_shm    core=1 cpu=1 frames=384 d_miss=1715400 d_cmiss=1706937 d_release=1019522 cycles=594744185

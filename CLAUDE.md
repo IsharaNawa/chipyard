@@ -39,6 +39,16 @@ make run-binary BINARY=/path/to/test.elf
 make run-binary-fast BINARY=/path/to/test.elf   # no instruction trace
 make run-binary-debug BINARY=/path/to/test.elf  # with waveforms
 
+# Run multiple binaries, or all binaries in a directory
+make run-binaries BINARIES="/path/a.elf /path/b.elf"
+make run-binaries-fast BINARIES_DIR=/path/to/dir
+
+# Load an ELF directly into simulated DRAM instead of through the bootloader
+make run-binary BINARY=/path/to/test.elf LOADMEM=1
+
+# Restore from an architectural checkpoint (directory must end in .loadarch/)
+make run-binary LOADARCH=/path/to/checkpoint.loadarch/
+
 # Run predefined test suites
 make run-asm-tests
 make run-bmark-tests
@@ -99,7 +109,7 @@ class MyConfig extends Config(
   new chipyard.config.AbstractConfig)
 ```
 
-Named configs: `RocketConfig`, `BoomConfig`, `SmallRocketConfig`, `DualRocketConfig` (see `RocketConfigs.scala`, `BoomConfigs.scala`). Custom configs go in `MyConfigs.scala`.
+Named configs: `RocketConfig`, `BoomConfig`, `SmallRocketConfig`, `DualRocketConfig` (see `RocketConfigs.scala`, `BoomConfigs.scala`). Custom configs for this branch go in `MyConfigs.scala`; RoCC/MMIO accelerator configs in `RoCCAcceleratorConfigs.scala` and `MMIOAcceleratorConfigs.scala`.
 
 ### Build Pipeline (what happens when you run `make`)
 
@@ -136,3 +146,13 @@ System components connect via TileLink, negotiated at elaboration time by the Di
 ## Current Branch Context
 
 This repo is on branch `rocc-isb-changes-2`, which contains modifications related to an interrupt-aware ISB (Instruction Stream Buffer) and debug counters. The `generators/rocket-chip` and `generators/constellation` submodules have local modifications.
+
+Key ISB sources live in `generators/chipyard/src/main/scala/example/`:
+- `SequentialISB.scala` — the ISB accelerator itself (a sequential, depth/width-parameterized buffer with optional TileLink-mapped register file).
+- `RoCCISB.scala` — RoCC wrapper plus the `CanHaveRoCCISBPipeline` subsystem trait that wires per-tile ISB source/sink nodes through Diplomacy (`ISBSourceNode`/`ISBSinkNode`/`ISBQueue`). The trait is mixed in via `DigitalTop.scala`.
+
+ISB configs are built from the `chipyard.example.WithSequentialISB(...)` fragment (parameters: `isRegFile`, `address`, `depth`, `width`) composed in `MyConfigs.scala`. Multi-core ISB configs assign each ISB a distinct base address (0x4000, 0x5000, …). Example named configs: `BasicSequentialRocketConfig`, `DualCoreSequentialRocketConfig`, `FiveRocketCoreWithFiveISB64FanOffConfig`.
+
+Note: ISB Diplomacy/clock-domain wiring is the historically fragile area — simulator hangs during system init (before C code runs) have traced to unresolved ISB Diplomacy edges or `ClockSinkDomain` negotiation rather than to RoCC/software logic. Check `make verilog` elaboration logs for ISB-related warnings before debugging C tests.
+
+Design diagrams for this work are kept as `.svg` files under `docs/`.
